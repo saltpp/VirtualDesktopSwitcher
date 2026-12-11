@@ -76,15 +76,23 @@ void RequestSetCursorPos(int x, int y)
 
 void DestroyThreadSetCursorPos()
 {
+    // Nothing to do if CreateThreadSetCursorPos() was not called (e.g. Init() failed)
+    if (l_threadSetCursorPos == NULL && l_eventSetCursorPos == NULL)
+        return;
+
     l_abortSetCursorPos = true;
 
-    SetEvent(l_eventSetCursorPos);
+    if (l_eventSetCursorPos != NULL)
+        SetEvent(l_eventSetCursorPos);
 
-    WaitForSingleObject(l_threadSetCursorPos, INFINITE);
+    if (l_threadSetCursorPos != NULL) {
+        WaitForSingleObject(l_threadSetCursorPos, INFINITE);
+        CloseHandle(l_threadSetCursorPos);
+        l_threadSetCursorPos = NULL;
+    }
 
-    CloseHandle(l_threadSetCursorPos);
-    l_threadSetCursorPos = NULL;
-
-    CloseHandle(l_eventSetCursorPos);
-    l_eventSetCursorPos = NULL;
+    if (l_eventSetCursorPos != NULL) {
+        CloseHandle(l_eventSetCursorPos);
+        l_eventSetCursorPos = NULL;
+    }
 }
