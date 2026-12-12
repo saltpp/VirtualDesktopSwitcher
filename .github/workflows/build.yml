@@ -30,11 +30,15 @@ jobs:
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          $toolsets = Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets" -Directory |
+          $toolsets = @(Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets\*" -Directory |
             Where-Object { $_.Name -match '^v\d+$' } |
-            ForEach-Object { $_.Name } | Sort-Object -Unique
+            ForEach-Object { $_.Name } | Sort-Object -Unique)
+          Write-Host "Visual Studio: $vs"
           Write-Host "Installed toolsets: $($toolsets -join ', ')"
-          if ($toolsets -contains 'v145') {
+          if ($toolsets.Count -eq 0) {
+            Write-Host "::warning::Could not detect installed toolsets; using the project's toolset as is"
+            "arg=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } elseif ($toolsets -contains 'v145') {
             "arg=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
             $latest = $toolsets | Sort-Object { [int]$_.Substring(1) } | Select-Object -Last 1
