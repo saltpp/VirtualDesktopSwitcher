@@ -1,0 +1,58 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, x86]
+        configuration: [Release]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: microsoft/setup-msbuild@v3
+
+      # VDS.vcxproj uses the v145 toolset (Visual Studio 2026).
+      # If the runner image does not have it, fall back to the newest installed toolset.
+      - name: Select platform toolset
+        id: toolset
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $toolsets = @(Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets\*" -Directory |
+            Where-Object { $_.Name -match '^v\d+$' } |
+            ForEach-Object { $_.Name } | Sort-Object -Unique)
+          Write-Host "Visual Studio: $vs"
+          Write-Host "Installed toolsets: $($toolsets -join ', ')"
+          if ($toolsets.Count -eq 0) {
+            Write-Host "::warning::Could not detect installed toolsets; using the project's toolset as is"
+            "arg=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } elseif ($toolsets -contains 'v145') {
+            "arg=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            $latest = $toolsets | Sort-Object { [int]$_.Substring(1) } | Select-Object -Last 1
+            Write-Host "::warning::v145 toolset not found on this runner; building with $latest instead"
+            "arg=/p:PlatformToolset=$latest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Build
+        run: msbuild VDS.sln /m /p:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }} ${{ steps.toolset.outputs.arg }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VDS-${{ matrix.platform }}-${{ matrix.configuration }}
+          path: |
+            **/${{ matrix.configuration }}/VDS.exe
+            **/${{ matrix.configuration }}/VirtualDesktopAccessor.dll
+          if-no-files-found: error
