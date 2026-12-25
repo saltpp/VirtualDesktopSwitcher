@@ -418,8 +418,14 @@ void wm_timer(HWND hWnd) {
         l_nLogIndexPrev = l_nLogIndex;
     }
 
+    // GetAsyncKeyState reports the physical mouse buttons, so swap left and right
+    // when the user has swapped them in the Windows settings.
+    const bool bSwapButton = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    const int vkPrimaryButton = bSwapButton ? VK_RBUTTON : VK_LBUTTON;
+    const int vkSecondaryButton = bSwapButton ? VK_LBUTTON : VK_RBUTTON;
+
     // Check mouse button
-    if (GetAsyncKeyState(VK_RBUTTON) & BIT_PRESSED
+    if (GetAsyncKeyState(vkSecondaryButton) & BIT_PRESSED
         || GetAsyncKeyState(VK_MBUTTON) & BIT_PRESSED) {
         l_nEdgeCount = 0;
         return;
@@ -469,8 +475,8 @@ void wm_timer(HWND hWnd) {
                     }
                 }
 
-                // If left mouse button is pressed and we are hitting the edge, drag the top window
-                if (GetAsyncKeyState(VK_LBUTTON) & BIT_PRESSED) {
+                // If primary mouse button is pressed and we are hitting the edge, drag the top window
+                if (GetAsyncKeyState(vkPrimaryButton) & BIT_PRESSED) {
                     HWND hWndForeground = GetForegroundWindow();
                     if (hWndForeground != nullptr) {
                         if (IsPinnedWindow != nullptr && !IsPinnedWindow(hWndForeground)) {
