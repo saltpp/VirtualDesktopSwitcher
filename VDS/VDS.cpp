@@ -274,6 +274,12 @@ int Init(HINSTANCE hInstance, HWND hWnd) {
     }
     else {
         Log(L"Failed to load VirtualDesktopAccessor.dll");
+        MessageBox(hWnd,
+            L"VirtualDesktopAccessor.dll could not be loaded.\n"
+            L"Make sure VirtualDesktopAccessor.dll is in the same folder as VDS.exe and matches its architecture (x64 / Win32).\n"
+            L"VDS will now exit.",
+            szTitle, MB_OK | MB_ICONERROR);
+        return E_FAIL;
     }
 
     // The core functions are required. GetDesktopCount is required as well, so
